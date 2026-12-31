@@ -2,7 +2,7 @@
 Module to implement graph operations as well as read/write operations.
 """
 
-import osrm
+import osrm_client as osrm
 import networkx as nx
 import pandas as pd
 import graphs.network_graph as net_graph

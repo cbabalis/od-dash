@@ -15,7 +15,7 @@ import base64
 import plotly.graph_objects as go
 # flask
 from urllib.parse import quote as urlquote
-from flask import Flask, send_from_directory
+from flask import Flask, send_from_directory, request
 # following two lines for reading filenames from disk
 from os import listdir
 from os.path import isfile, join
@@ -30,13 +30,20 @@ from datetime import datetime
 import dash_auth
 import pdb
 
-############# save in file/db. passwords!!
-VALID_USERNAME_PASSWORD_PAIRS = {
-    'user':'test',
-    'user2':'test2',
-    'admin':'admin'
-}
-#########################################
+def load_users():
+    """Read the logins from OD_DASH_USERS, formatted "name:password,name2:password2"."""
+    raw = os.environ.get('OD_DASH_USERS', '')
+    users = {}
+    for entry in raw.split(','):
+        name, sep, password = entry.strip().partition(':')
+        if sep and name and password:
+            users[name] = password
+    if not users:
+        raise SystemExit('Set OD_DASH_USERS="name:password[,name:password...]" before starting od-dash.')
+    return users
+
+
+VALID_USERNAME_PASSWORD_PAIRS = load_users()
 
 my_path = 'data/'
 onlyfiles = [f for f in listdir(my_path) if isfile(join(my_path, f))]
@@ -230,19 +237,29 @@ def create_nodes_df(nodes_list, edges_list):
 
 
 ######### Authentication and Security #######
+def current_username():
+    """Name of the user logged in with HTTP basic auth on this request."""
+    return request.authorization.username
+
+
 def get_user_path(root_dir_path):
-    folder_path = root_dir_path + auth.get_current_username() + '/'
-    if not os.path.exists(folder_path):
-        print("username probably does not exist. error in path")
+    """The logged-in user's folder under root_dir_path, created if missing."""
+    folder_path = root_dir_path + current_username() + '/'
+    os.makedirs(folder_path, exist_ok=True)
     return folder_path
+
+
+def get_input_path(root_dir_path):
+    """The user's own input folder if they have one, else the shared files in root_dir_path."""
+    folder_path = root_dir_path + current_username() + '/'
+    if os.path.isdir(folder_path):
+        return folder_path
+    return root_dir_path
 
 
 def set_filepath(username, results_path, results_name):
     """ Method to create (if it does not exist) a filepath for the files to
     be saved.
-    IMPORTANT!
-    I 've changed the basic_auth module according to me in order for it to return
-    the username.
     :param username: the username (custom method for me)
     :param
     """
@@ -586,7 +603,7 @@ app.layout = html.Div([
     Input('availability-radio-prods-cons', 'value'))
 def set_products_options(selected_country):
     #print(selected_country)
-    user_prod_cons_path = get_user_path(prod_cons_path)
+    user_prod_cons_path = get_input_path(prod_cons_path)
     prod_cons_files = [f for f in listdir(user_prod_cons_path) if isfile(join(user_prod_cons_path, f))] #uploaded_files(prod_cons_path)
     return [{'label': i, 'value': i} for i in prod_cons_files]
 
@@ -605,7 +622,7 @@ def set_region_group_by_options(selected_country):
      Input('region-selection', 'value'),
     ])
 def set_display_table(selected_prod_cons_matrix, reg_sel):
-    user_prod_cons_path = get_user_path(prod_cons_path)
+    user_prod_cons_path = get_input_path(prod_cons_path)
     dff = load_matrix(user_prod_cons_path, selected_prod_cons_matrix)
     df_temp = dff.round()
     # assign names to a list
@@ -759,7 +776,7 @@ def display_value(value):
      State('internal-movement-slider', 'value')])
 def update_output(click_value, prod_cons_matrix, resistance_matrix, region_lvl, internal_pcnt):
     #prod_cons_input = str(prod_cons_path) + str(prod_cons_matrix)
-    user_prod_cons_path = get_user_path(prod_cons_path)
+    user_prod_cons_path = get_input_path(prod_cons_path)
     prod_cons_input = str(user_prod_cons_path) + str(prod_cons_matrix)
     resistance_input = str(resistance_path) + str(resistance_matrix)
     if not click_value:
@@ -768,7 +785,7 @@ def update_output(click_value, prod_cons_matrix, resistance_matrix, region_lvl, 
     res_fpath = get_user_path(results_path) + 'output.csv'
     results = fs_model.four_step_model(prod_cons_input, resistance_input, 1, internal_pcnt, group_by_col=region_lvl, res_fpath=res_fpath)
     #dff = load_matrix(results_path, results_filepath)
-    fpath = set_filepath(auth.get_current_username(), results_path, results_filepath)
+    fpath = set_filepath(current_username(), results_path, results_filepath)
     dff = load_matrix(fpath, results_filepath)
     df_temp = dff
     (styles, legend) = discrete_background_color_bins(df_temp, n_bins=7, columns='all')
@@ -830,7 +847,7 @@ def displayClick(btn1, btn2):
 )
 def func(n_clicks, prod_cons_matrix, region_lvl):
     #temp_dff = load_matrix(str(prod_cons_path), str(prod_cons_matrix))
-    fpath = set_filepath(auth.get_current_username(), results_path, results_filepath) +'output.csv'
+    fpath = set_filepath(current_username(), results_path, results_filepath) +'output.csv'
     return send_data_frame(download_df.to_csv, fpath) #results_filepath)#"mydf.csv") # dash_extensions.snippets: send_data_frame
 
 
@@ -841,7 +858,7 @@ def print_flows(n_clicks,):
     changed_id = [p['prop_id'] for p in dash.callback_context.triggered][0]
     if 'networkx-button' in changed_id:
         global download_df
-        fpath = set_filepath(auth.get_current_username(), results_path, results_filepath)
+        fpath = set_filepath(current_username(), results_path, results_filepath)
         #csv_filepath = results_path + results_filepath
         csv_filepath = fpath + results_filepath
         download_df.to_csv(csv_filepath, sep='\t')
@@ -940,7 +957,7 @@ def update_edges_output(click_value):
 def save_df_conf_to_disk(btn_click, title_input_val):
     # compute timestamp and name the filename.
     results_name = _create_results_name(title_input_val)
-    fpath = set_filepath(auth.get_current_username(), od_matrices_path, results_name) + results_name
+    fpath = set_filepath(current_username(), od_matrices_path, results_name) + results_name
     changed_id = [p['prop_id'] for p in dash.callback_context.triggered][0]
     if 'btn_save' in changed_id:
         global download_df

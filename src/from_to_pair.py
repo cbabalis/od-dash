@@ -1,4 +1,4 @@
-import osrm
+import osrm_client as osrm
 import pdb
 
 

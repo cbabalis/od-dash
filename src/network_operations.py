@@ -11,7 +11,6 @@ import pandas as pd
 import numpy as np
 from ipyleaflet import *
 from shapely.geometry import LineString, mapping
-import osrm
 
 # debugger. Comment/uncomment depending on case.
 import pdb
@@ -348,6 +347,7 @@ def compute_distance_matrix(csv_nodes_path, titles='', annotations='distance'):
     if not titles or len(titles) != len(numerical_coords):
         titles = [i for i in range(len(numerical_coords))]
     # compute distance matrix and return it
+    import osrm  # python-osrm, needed only by this helper (the app doesn't use it)
     dist_od = osrm.table(numerical_coords, ids_origin=titles, output='pandas', annotations=annotations)
     return dist_od
 

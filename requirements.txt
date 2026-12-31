@@ -1,0 +1,20 @@
+# Tested with Python 3.8 on 31 Dec 2026. Dash 1.x needs the older Flask, Werkzeug and setuptools pinned here.
+# Dash
+colorlover==0.3.0
+dash==1.21.0
+dash-auth==1.4.1
+dash-extensions==0.0.58
+flask==2.0.3
+plotly==5.24.1
+setuptools==75.3.4
+werkzeug==2.0.3
+# Data and model
+networkx==3.1
+numpy==1.24.4
+pandas==2.0.3
+# Geo
+geopandas==0.13.2
+ipyleaflet==0.20.0
+osmnx==1.9.4
+polyline==2.0.5
+shapely==2.0.7

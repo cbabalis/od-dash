@@ -1,1 +1,6 @@
 *.pyc
+__pycache__/
+.venv/
+
+# per-user results written by the app
+data/od_matrices/
