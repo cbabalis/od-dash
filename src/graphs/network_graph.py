@@ -1,7 +1,7 @@
 """Module to represent a network as a graph.
 """
 
-import osrm
+import osrm_client as osrm
 import polyline
 
 

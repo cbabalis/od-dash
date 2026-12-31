@@ -5,7 +5,6 @@ Example:
 TODO example here
 """
 
-import osrm
 import pickle
 import polyline
 import pandas as pd
